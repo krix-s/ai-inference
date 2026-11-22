@@ -33,3 +33,77 @@ bandwidth	21.80 GB/s
 Checksums	Both 140 million
 
 
+
+## Model
+24 Transformer layers
+14 query heads
+2 KV heads
+64 dimensions per head
+GQA with 7 query heads sharing each KV head  (gqa vs mqa)
+RoPE positional encoding (not explored)
+SiLU activation (not explored)
+RMSNorm(not explored)
+
+
+### llama.cpp Initial Inference
+
+- Runtime: llama.cpp
+- Model: Qwen2.5-0.5B-Instruct
+- Format: GGUF v3
+- Quantization: Q8_0
+- Hardware: Intel i5-1135G7 CPU
+- Threads: 4
+- Context size: 512
+
+#### Initial Performance
+- Prompt processing: 253.6 tokens/sec
+- Token generation: 60.5 tokens/sec
+
+#### Observations
+- Model loaded successfully.
+- Generated a coherent response.
+- Prompt processing throughput was higher than generation throughput.
+
+#### Limitations
+- Single preliminary run.
+- No repeated trials.
+- Memory consumption not measured.
+- CPU utilization not measured.
+
+
+#### Second Resource Measurement
+
+Threads: 4
+Context size: 512
+Maximum generated tokens: 100
+
+Prompt processing: 417.0 tokens/sec
+Token generation: 63.7 tokens/sec
+
+Wall-clock time: 1.30 seconds
+User CPU time: 3.89 seconds
+System CPU time: 0.06 seconds
+Average CPU utilization: 303%
+Peak RSS: 737092 KB (~720 MiB)
+
+Major page faults: 0
+Minor page faults: 24190
+
+System memory snapshot after inference:
+- Total RAM: 15 GiB
+- Used: 9.1 GiB
+- Free: 866 MiB
+- Buff/cache: 5.5 GiB
+- Available: 6.3 GiB
+- Swap used: 8.5 MiB
+
+Limitations:
+- Both inference runs are preliminary, single-run measurements.
+- The second run used a different generation limit.
+- CPU and memory measurements were collected only for the second run.
+- RSS includes resident mapped model pages and other process memory.
+- System memory was inspected after inference, not at peak usage.
+
+
+
+

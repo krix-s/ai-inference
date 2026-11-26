@@ -105,5 +105,16 @@ Limitations:
 - System memory was inspected after inference, not at peak usage.
 
 
+logit = ln(p/1-p)
+logit -inf to + inf
+p = 0 to 1
+
+input to softmax = e^logit
+high prob -> very close to 1 
+low prob ->very close to 0
+temperature scaling - scale logits byT before sorfmax
+increasing temp makes distribution less deterministic
+
+
 
 

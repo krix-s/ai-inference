@@ -36,11 +36,64 @@ def temperature_sampling(next_token_logits, temperature):
     return next_token
 
 
+def topk_sampling(next_token_logits, k):
+    vocab_sz = next_token_logits.shape[-1]
+
+    if k <= 0 or k > vocab_sz:
+        raise ValueError("k must be between 1 and vocabulary size")
+
+    values, indices = torch.topk(next_token_logits, k=k, dim=-1)
+    probabilities = torch.softmax(values, dim=-1)
+
+    sampled_indx = torch.multinomial(probabilities, num_samples=1)
+    next_token = torch.gather(indices, dim=-1, index=sampled_indx) # maps selected index to og vocab token id
+
+    next_token = next_token.squeeze(-1)
+    return next_token
+
+
+def topp_sampling(next_token_logits, p):
+    if p <= 0 or p > 1:
+        raise ValueError("p must be between 0 and 1")
+
+    # Sort logits in descending order
+    sorted_logits, sorted_indices = torch.sort(
+        next_token_logits, descending=True, dim=-1
+    )
+
+    # Convert sorted logits into probabilities
+    probabilities = torch.softmax(sorted_logits, dim=-1)
+
+    # Calculate cumulative probabilities
+    cumulative_probs = torch.cumsum(probabilities, dim=-1)
+
+    # Remove tokens after the probability threshold
+    remove_tokens = cumulative_probs > p
+
+    # Shift the mask so that we keep the token that crosses p
+    remove_tokens[..., 1:] = remove_tokens[..., :-1].clone()
+    remove_tokens[..., 0] = False
+
+    # Mask unwanted logits
+    sorted_logits[remove_tokens] = float('-inf')
+
+    # Convert remaining logits into probabilities
+    probabilities = torch.softmax(sorted_logits, dim=-1)
+
+    # Sample a token
+    sampled_indx = torch.multinomial(probabilities, num_samples=1)
+
+    # Map back to original vocabulary token ID
+    next_token = torch.gather(
+        sorted_indices, dim=-1, index=sampled_indx
+    )
+
+    return next_token.squeeze(-1)
+
+
 def update_sequence(input_ids, attention_mask, next_token, generated_tokens):
     # to update the seq
-    input_ids = torch.cat(
-        [input_ids, next_token.unsqueeze(-1)], dim=-1
-    )
+    input_ids = torch.cat([input_ids, next_token.unsqueeze(-1)], dim=-1)
 
     attention_mask = torch.cat(
         [attention_mask, torch.ones_like(next_token.unsqueeze(-1))], dim=-1
@@ -92,9 +145,11 @@ for i in range(max_new_tokens):
     logits = output.logits
     next_token_logits = logits[:, -1, :]  # shape: (1, vocab size)
 
-    # greedy selection
+    # selection
     # next_token = greedy(next_token_logits)
-    next_token = temperature_sampling(next_token_logits, temperature)
+    # next_token = temperature_sampling(next_token_logits, temperature)
+    # next_token = topk_sampling(next_token_logits, 3)
+    next_token = topp_sampling(next_token_logits, 0.9)
 
     if next_token.item() == tokenizer.eos_token_id:
         break
@@ -124,9 +179,11 @@ for i in range(max_new_tokens):
     logits = output.logits
     next_token_logits = logits[:, -1, :]
 
-    # greedy selection
+    # selection
     # next_token = greedy(next_token_logits)
-    next_token = temperature_sampling(next_token_logits, temperature)
+    # next_token = temperature_sampling(next_token_logits, temperature)
+    # next_token = topk_sampling(next_token_logits, 3)
+    next_token = topp_sampling(next_token_logits, 0.9)
 
     if next_token.item() == tokenizer.eos_token_id:
         break

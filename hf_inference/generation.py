@@ -12,11 +12,27 @@ messages = [
     {"role" : "user" , "content" : "Explain what is the sunk cost fallacy in behavioral psychology in 3 sentences"}
 ]
 
+def greedy(next_token_logits):
+    next_token = next_token_logits.argmax(dim = -1)
+    return next_token
+    
+
 text = tokenizer.apply_chat_template(
     messages,
     tokenize = False,
     add_generation_prompt = True
 )
+
+def helper(input_ids, attention_mask, next_token,generated_tokens): #to update the seq
+    input_ids = torch.cat(
+        [input_ids, next_token.unsqueeze(-1)], dim = -1
+    )
+    attention_mask = torch.cat(
+        [attention_mask, torch.ones_like(next_token.unsqueeze(-1))], dim = -1
+    )
+    generated_tokens.append(next_token.item())
+    return input_ids, attention_mask, generated_tokens
+  
 
 inputs = tokenizer(text, return_tensors = "pt")
 input_ids = inputs["input_ids"]
@@ -57,24 +73,22 @@ for i in range (max_new_tokens):
     #print("val shape: ", layer0.values.shape)
 
     logits = output.logits
-    print("current seq shape ",input_ids.shape)
-    print("logits shape: ", logits.shape)
+    #print("current seq shape ",input_ids.shape)
+    #print("logits shape: ", logits.shape)
 
     next_token_logits = logits[:,-1,:] # now shape is 1, vocab size
 
     #greedy selection
-    next_token = next_token_logits.argmax(dim = -1) 
-    print("next token id: ", next_token.item())#.item extracts the scalar int
-    print("decoded token:", tokenizer.decode(next_token))
+    next_token = greedy(next_token_logits)
+
+    print("Next token id: ", next_token.item())
+    print("Decoded token: ", tokenizer.decode(next_token))
+
     if next_token.item() == tokenizer.eos_token_id:
         break
-    input_ids = torch.cat(
-        [input_ids, next_token.unsqueeze(-1)], dim = -1
-    )#unsqueeze needed to add a dim to make nexttoken id tensor same dim as input_ids
-    attention_mask = torch.cat(
-        [attention_mask, torch.ones_like(next_token.unsqueeze(-1))], dim = -1
+    input_ids, attention_mask, generated_tokens = helper(
+        input_ids, attention_mask, next_token, generated_tokens
     )
-    generated_tokens.append(next_token.item())
 
 print("The generated output is:\n")
 print(tokenizer.decode(generated_tokens))
@@ -105,18 +119,11 @@ for i in range (max_new_tokens):
  
 
     #greedy selection
-    next_token = next_token_logits.argmax(dim = -1) 
-    print("next token id: ", next_token.item())#.item extracts the scalar int
-    print("decoded token:", tokenizer.decode(next_token))
+    next_token = greedy(next_token_logits)
+
     if next_token.item() == tokenizer.eos_token_id:
         break
-    input_ids = torch.cat(
-        [input_ids, next_token.unsqueeze(-1)], dim = -1
-    )#unsqueeze needed to add a dim to make nexttoken id tensor same dim as input_ids
-    attention_mask = torch.cat(
-        [attention_mask, torch.ones_like(next_token.unsqueeze(-1))], dim = -1
-    )
-    generated_tokens.append(next_token.item())
+    input_ids, attention_mask, generated_tokens = helper(input_ids, attention_mask, next_token, generated_tokens)
 
 print("The generated output is:\n")
 print(tokenizer.decode(generated_tokens))
@@ -131,3 +138,4 @@ print("Identical:", cached_tokens == uncached_tokens)
 #print(inspect.signature(model.forward))
 #print(tokenizer.eos_token)
 #print(tokenizer.eos_token_id)
+

@@ -1,6 +1,8 @@
 
 import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM
+import time
+
 
 torch.manual_seed(12)
 
@@ -124,7 +126,7 @@ max_new_tokens = 30
 
 # With KV cache
 generated_tokens = []
-
+start_time = time.perf_counter()
 for i in range(max_new_tokens):
 
     with torch.inference_mode():  # bcuz we arent training the model, save memory and computation
@@ -159,6 +161,12 @@ for i in range(max_new_tokens):
     input_ids, attention_mask, generated_tokens = update_sequence(
         input_ids, attention_mask, next_token, generated_tokens
     )
+cached_time = time.perf_counter() - start_time
+
+cached_tokens = generated_tokens.copy()
+
+print("Cached generation time: %.4f seconds" % cached_time)
+
 
 print("Generated output (with KV cache):")
 print(tokenizer.decode(generated_tokens))
@@ -169,6 +177,7 @@ input_ids = inputs["input_ids"].clone()
 attention_mask = inputs["attention_mask"].clone()
 generated_tokens = []
 
+start_time = time.perf_counter()
 for i in range(max_new_tokens):
 
     with torch.inference_mode():  # bcuz we arent training the model
@@ -193,6 +202,22 @@ for i in range(max_new_tokens):
     input_ids, attention_mask, generated_tokens = update_sequence(
         input_ids, attention_mask, next_token, generated_tokens
     )
+uncached_time = time.perf_counter() - start_time
 
+uncached_tokens = generated_tokens.copy()
+
+print("Un-cached generation time: %.4f seconds" % uncached_time)
 print("\nGenerated output (without KV cache):")
 print(tokenizer.decode(generated_tokens))
+
+
+# Comparison
+print("\nPerformance comparison:")
+print("Prompt tokens:", inputs["input_ids"].shape[-1])
+print("Generated tokens (cached):", len(cached_tokens))
+print("Generated tokens (uncached):", len(uncached_tokens))
+print("Outputs match:", cached_tokens == uncached_tokens)
+
+print("Cached time: %.4f seconds" % cached_time)
+print("Uncached time: %.4f seconds" % uncached_time)
+print("Speedup: %.2fx" % (uncached_time / cached_time))

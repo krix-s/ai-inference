@@ -12,25 +12,26 @@ model = AutoModelForCausalLM.from_pretrained(modelName)
 model.eval()
 
 messages = [
-    {"role": "user", "content": "Explain what is the sunk cost fallacy in behavioral psychology in 3 sentences"}
+    {"role": "user", "content": "define the sunk cost fallacy in personal psychology"}
 ]
 
 
 def greedy(next_token_logits):
+    # simply select the token with the maximum logits
     next_token = next_token_logits.argmax(dim=-1)
     return next_token
 
 
 def temperature_sampling(next_token_logits, temperature):
     if temperature <= 0:
-        raise ValueError("Temperature must be positive")
+        raise ValueError("Temperature must be positive") #prevent flipping probabilities
 
     # Scale logits using temperature, then convert them into probabilities
     scaled_logits = next_token_logits / temperature
     probabilities = torch.softmax(scaled_logits, dim=-1)
 
     # Sample one token from the probability distribution
-    next_token = torch.multinomial(probabilities, num_samples=1)
+    next_token = torch.multinomial(probabilities, num_samples=1) # randomly select
     next_token = next_token.squeeze(-1)
 
     return next_token
@@ -52,7 +53,7 @@ def topk_sampling(next_token_logits, k):
     return next_token
 
 
-def topp_sampling(next_token_logits, p):
+def topp_sampling(next_token_logits, p): #nucleus sampling
     if p <= 0 or p > 1:
         raise ValueError("p must be between 0 and 1")
 
@@ -60,6 +61,7 @@ def topp_sampling(next_token_logits, p):
     sorted_logits, sorted_indices = torch.sort(
         next_token_logits, descending=True, dim=-1
     )
+    # we sort before converting into probabilities 
 
     # Convert sorted logits into probabilities
     probabilities = torch.softmax(sorted_logits, dim=-1)
@@ -146,10 +148,10 @@ for i in range(max_new_tokens):
     next_token_logits = logits[:, -1, :]  # shape: (1, vocab size)
 
     # selection
-    # next_token = greedy(next_token_logits)
+    next_token = greedy(next_token_logits)
     # next_token = temperature_sampling(next_token_logits, temperature)
     # next_token = topk_sampling(next_token_logits, 3)
-    next_token = topp_sampling(next_token_logits, 0.9)
+    # next_token = topp_sampling(next_token_logits, 0.9)
 
     if next_token.item() == tokenizer.eos_token_id:
         break
@@ -180,10 +182,10 @@ for i in range(max_new_tokens):
     next_token_logits = logits[:, -1, :]
 
     # selection
-    # next_token = greedy(next_token_logits)
+    next_token = greedy(next_token_logits)
     # next_token = temperature_sampling(next_token_logits, temperature)
     # next_token = topk_sampling(next_token_logits, 3)
-    next_token = topp_sampling(next_token_logits, 0.9)
+    # next_token = topp_sampling(next_token_logits, 0.9)
 
     if next_token.item() == tokenizer.eos_token_id:
         break

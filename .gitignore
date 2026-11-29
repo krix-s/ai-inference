@@ -7,3 +7,7 @@ __pycache__/
 results/*.log
 notes/
 
+
+# Compiled benchmark binaries
+benchmarks/a.out
+benchmarks/memory_bandwidth
